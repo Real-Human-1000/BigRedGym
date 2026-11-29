@@ -52,6 +52,14 @@ class Go2Osc(Go2):
         )
         self.osc_coupling = torch.full_like(self.osc_omega, self.cfg.osc.coupling_stop)
         self.osc_offset = torch.full_like(self.osc_omega, self.cfg.osc.offset)
+
+        self.osc_omega_target = self.cfg.osc.omega * torch.ones(
+            self.num_envs, 1, device=self.device
+        )
+        self.osc_enabled = torch.ones_like(self.oscillators, device=self.device, dtype=torch.bool)
+        self.kp_obs = torch.ones(self.num_envs, 1, device=self.device) * self.cfg.control.stiffness["hip"]
+        self.kd_obs = torch.ones(self.num_envs, 1, device=self.device) * self.cfg.control.damping["hip"]
+
         command_centers = torch.tensor(
             self.command_ranges["lin_vel_x"], device=self.device, dtype=torch.float
         )
@@ -76,7 +84,29 @@ class Go2Osc(Go2):
 
     def _reset_system(self, reset_mask):
         super()._reset_system(reset_mask)
+
+        # Need to incorporate reset mask
+        if self.cfg.control.randomize_gains:
+            self.reset_gains_and_obs(reset_mask)
+
         self._reset_oscillators(reset_mask)
+
+    def reset_gains_and_obs(self, reset_mask):
+        # Randomize each environment's low-level controller gains
+        # Update the observations for low-level controller gains
+        candidate_p = (torch.rand(self.num_envs, 1, device=self.device) * (self.cfg.control.stiffness_range[1] - self.cfg.control.stiffness_range[0]) + self.cfg.control.stiffness_range[0]).expand(self.num_envs, self.p_gains.size()[1])
+        masked_update(self.p_gains, candidate_p, reset_mask)
+        candidate_d = (torch.rand(self.num_envs, 1, device=self.device) * (self.cfg.control.damping_range[1] - self.cfg.control.damping_range[0]) + self.cfg.control.damping_range[0]).expand(self.num_envs, self.d_gains.size()[1])
+        masked_update(self.d_gains, candidate_d, reset_mask)
+        # Update observations
+        self.kp_obs[:,0] = self.p_gains[:,0]
+        self.kd_obs[:,0] = self.d_gains[:,0]
+
+    def _step_omega(self, dt):
+        # Step the oscillator frequency, omega
+        # 1st order system, like an RC circuit
+        # This is meant to slow the rate at which omega can change, encouraging the policy to stick to an omega
+        self.osc_omega += dt * (1 / self.cfg.osc.omega_constant) * (torch.clamp(input=self.osc_omega_target, min=self.cfg.osc.omega_range[0], max=self.cfg.osc.omega_range[1]) - self.osc_omega)
 
     def _reset_oscillators(self, reset_mask):
         phases = torch.rand_like(self.oscillators) * (2 * math.pi)
@@ -103,34 +133,37 @@ class Go2Osc(Go2):
         speed = self.commands[:, :1].abs()
         stopped = speed <= osc.stop_threshold
         moving_speed = (speed - osc.stop_threshold).clamp_min(0.0)
+
+        offset = stopped.to(self.oscillators.dtype) * osc.offset
+
         # omega = torch.where(
         #     stopped,
         #     osc.omega_stop,
         #     (osc.omega_step + osc.omega_slope * moving_speed).clamp(0.0, osc.omega_max),
         # )
-        omega = torch.where(
+        # omega = torch.where(
+        #     stopped,
+        #     osc.omega_stop,
+        #     (osc.omega_step + osc.omega_slope * torch.abs(speed)).clamp_min(osc.omega_max),
+        # )
+
+        coupling = torch.where(
             stopped,
-            osc.omega_stop,
-            (osc.omega_step + osc.omega_slope * torch.abs(speed)).clamp_min(osc.omega_max),
+            osc.coupling_stop,
+            (osc.coupling_step + osc.coupling_slope * moving_speed).clamp(
+                0.0, osc.coupling_max
+            ),
         )
         # coupling = torch.where(
         #     stopped,
         #     osc.coupling_stop,
-        #     (osc.coupling_step + osc.coupling_slope * moving_speed).clamp(
-        #         0.0, osc.coupling_max
-        #     ),
+        #     osc.coupling_step,
         # )
-        coupling = torch.where(
-            stopped,
-            osc.coupling_stop,
-            osc.coupling_step,
-        )
-        offset = stopped.to(self.oscillators.dtype) * osc.offset
-        if osc.omega_var > 0:
-            omega = omega + torch.randn_like(omega) * osc.omega_var
-        if osc.coupling_var > 0:
-            coupling = coupling + torch.randn_like(coupling) * osc.coupling_var
-        omega = omega.clamp_min(0.1)
+        #
+        omega = self.osc_omega + torch.randn_like(self.osc_omega) * osc.omega_var
+        coupling = coupling + torch.randn_like(coupling) * osc.coupling_var
+
+        omega = omega.clamp_min(0.0)  # 0.1
         coupling = coupling.clamp_min(0.0)
 
         for target, value in (
@@ -149,30 +182,35 @@ class Go2Osc(Go2):
 
     def _post_physics_step(self):
         super()._post_physics_step()
+        if not self.cfg.TRAINING:
+            self._nullify_oscillators()
+        self._step_omega(self.dt / self.cfg.control.decimation)
         self._step_oscillators(self.dt / self.cfg.control.decimation)
 
-    def _compute_phase_velocity(self):
-        feedback = (
-            self.osc_coupling
-            * self.grf
-            * (torch.cos(self.oscillators) + self.osc_offset)
-        )
-        return 2 * math.pi * (self.osc_omega - feedback)
+    def _nullify_oscillators(self):
+        for e in range(self.osc_enabled.shape[0]):
+            for o in range(4):
+                if not self.osc_enabled[e, o].item():
+                    self.oscillators[e, o] = 0
+                    self.oscillator_obs[e, 2 * o] = torch.cos(self.oscillators[e, o])
+                    self.oscillator_obs[e, 2 * o + 1] = torch.sin(self.oscillators[e, o])
 
     def _step_oscillators(self, dt=None):
         """Advance Eq. (4) with fresh foot forces at the physics timestep."""
         if dt is None:
             dt = self.dt / self.cfg.control.decimation
+
         self.grf.copy_(self._compute_grf())
-        velocity = self._compute_phase_velocity()
-        if self.cfg.osc.process_noise_std > 0:
-            # Reference process noise is in cycles/s, before conversion to rad/s.
-            velocity += (
-                2
-                * math.pi
-                * self.cfg.osc.process_noise_std
-                * torch.randn_like(velocity)
-            )
+
+        # Got rid of the compute phase velocity function because I hated it
+        feedback = self.grf * self.osc_coupling * (torch.cos(self.oscillators) + self.osc_offset)
+        velocity = self.osc_omega - feedback
+
+        # Reference process noise is in cycles/s, before conversion to rad/s.
+        velocity += self.cfg.osc.process_noise_std * torch.randn_like(velocity)
+
+        velocity *= 2 * math.pi
+
         self.oscillators_vel.copy_(velocity)
         self.oscillators.add_(velocity * dt).remainder_(2 * math.pi)
         self._update_oscillator_observations()
