@@ -119,7 +119,7 @@ class Go2Osc(Go2):
 
     def _compute_grf(self, grf_norm=True):
         """Return RF, LF, RH, LH force magnitudes, optionally divided by weight."""
-        forces = self.contact_forces.index_select(1, self._oscillator_feet_indices)
+        forces = self.contact_forces[:, self._oscillator_feet_indices, :]
         magnitudes = torch.linalg.vector_norm(forces, dim=-1)
         if not grf_norm:
             return magnitudes
@@ -208,12 +208,13 @@ class Go2Osc(Go2):
         self.oscillators_vel = self.osc_omega - feedback
 
         # Reference process noise is in cycles/s, before conversion to rad/s.
-        self.oscillators_vel += self.cfg.osc.process_noise_std * torch.randn_like(self.oscillators_vel)
+        self.oscillators_vel.add_(self.cfg.osc.process_noise_std * torch.randn_like(self.oscillators_vel))
 
-        self.oscillators_vel *= 2 * math.pi
+        # self.oscillators_vel *= 2 * math.pi
 
         # self.oscillators_vel.copy_(velocity)
-        self.oscillators.add_(self.oscillators_vel * dt).remainder_(2 * math.pi)
+        # add_ is supposed to be more memory efficient when you have to multiply the added tensor by a scalar
+        self.oscillators.add_(self.oscillators_vel, alpha=dt * 2 * math.pi).remainder_(2 * math.pi)
         self._update_oscillator_observations()
 
     def _update_oscillator_observations(self, reset_mask=None):
