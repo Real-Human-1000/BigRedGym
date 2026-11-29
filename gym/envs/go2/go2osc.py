@@ -46,7 +46,7 @@ class Go2Osc(Go2):
         self.grf = torch.zeros_like(self.oscillators)
         self.osc_omega = torch.full(
             (self.num_envs, 1),
-            self.cfg.osc.omega_stop,
+            self.cfg.osc.omega_min,
             device=self.device,
             dtype=self.oscillators.dtype,
         )
@@ -163,7 +163,7 @@ class Go2Osc(Go2):
         omega = self.osc_omega + torch.randn_like(self.osc_omega) * osc.omega_var
         coupling = coupling + torch.randn_like(coupling) * osc.coupling_var
 
-        omega = omega.clamp_min(0.0)  # 0.1
+        omega = omega.clamp_min(osc.omega_min)  # 0.1
         coupling = coupling.clamp_min(0.0)
 
         for target, value in (
@@ -249,10 +249,10 @@ class Go2Osc(Go2):
             candidate[:, :2] *= torch.rand(self.num_envs, 1, device=self.device) < 0.8
             candidate *= torch.rand(self.num_envs, 1, device=self.device) < 0.9
         masked_update(self.commands, candidate, command_mask)
-        self._update_oscillator_parameters(command_mask)
-        masked_update(
-            self.oscillators_vel, self._compute_phase_velocity(), command_mask
-        )
+        # self._update_oscillator_parameters(command_mask)
+        # masked_update(
+        #     self.oscillators_vel, self._compute_phase_velocity(), command_mask
+        # )
 
     def _reward_swing_grf(self):
         """Penalize loading during positive-sine swing."""
@@ -289,3 +289,9 @@ class Go2Osc(Go2):
         )
         denominator = (self.dt * self.cfg.control.decimation) ** 2
         return -change.square().sum(dim=1) / denominator
+
+    def _reward_small_omega(self):
+        # Reward encourages omega near 0, or at least away from the maximum value
+        sigma = ((self.cfg.osc.omega_max - self.cfg.osc.omega_min) / 2)**2 / (-math.log(0.5))
+        # This sigma puts reward=0.5 at halfway between the max and min values
+        return self._sqrdexp(self.osc_omega, sigma=sigma)
