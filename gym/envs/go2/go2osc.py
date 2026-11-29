@@ -205,15 +205,15 @@ class Go2Osc(Go2):
 
         # Got rid of the compute phase velocity function because I hated it
         feedback = self.grf * self.osc_coupling * (torch.cos(self.oscillators) + self.osc_offset)
-        velocity = self.osc_omega - feedback
+        self.oscillators_vel = self.osc_omega - feedback
 
         # Reference process noise is in cycles/s, before conversion to rad/s.
-        velocity += self.cfg.osc.process_noise_std * torch.randn_like(velocity)
+        self.oscillators_vel += self.cfg.osc.process_noise_std * torch.randn_like(self.oscillators_vel)
 
-        velocity *= 2 * math.pi
+        self.oscillators_vel *= 2 * math.pi
 
-        self.oscillators_vel.copy_(velocity)
-        self.oscillators.add_(velocity * dt).remainder_(2 * math.pi)
+        # self.oscillators_vel.copy_(velocity)
+        self.oscillators.add_(self.oscillators_vel * dt).remainder_(2 * math.pi)
         self._update_oscillator_observations()
 
     def _update_oscillator_observations(self, reset_mask=None):
