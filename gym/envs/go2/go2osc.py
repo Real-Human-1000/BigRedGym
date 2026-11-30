@@ -23,6 +23,10 @@ class Go2Osc(Go2):
         if self.feet_indices.numel() != 4:
             raise ValueError("Go2Osc requires exactly four feet in the robot layout")
 
+        # Cache this here so we don't have to recompute it every time
+        # This assumes that the robot's mass doesn't change very much between episodes
+        self.weight = self._backend.link_mass.sum(dim=1, keepdim=True) * self._gravity_magnitude
+
         gravity = getattr(getattr(self.cfg, "sim", None), "gravity", (0, 0, -9.81))
         self._gravity_magnitude = math.hypot(*gravity)
         if (
@@ -124,9 +128,7 @@ class Go2Osc(Go2):
         if not grf_norm:
             return magnitudes
         # Read applied masses here: startup randomization runs after buffer setup.
-        weight = self._backend.link_mass.sum(dim=1, keepdim=True)
-        weight = weight * self._gravity_magnitude
-        return (magnitudes / weight).clamp(0.0, 1.0)
+        return (magnitudes / self.weight).clamp(0.0, 1.0)
 
     def _update_oscillator_parameters(self, reset_mask=None):
         """Apply the command-dependent frequency and feedback schedule, Eq. (5)."""
@@ -230,20 +232,25 @@ class Go2Osc(Go2):
         """Sample reference-style command centers, noise, and standing cases."""
         if not command_mask.any():
             return
-        candidate = torch.empty_like(self.commands)
-        centers = torch.tensor(
-            self.command_ranges["lin_vel_x"], device=self.device, dtype=torch.float
-        )
-        indices = torch.randint(centers.numel(), (self.num_envs,), device=self.device)
-        candidate[:, 0] = (
-            centers[indices] + torch.randn_like(candidate[:, 0]) * self.cfg.commands.var
-        )
-        candidate[:, 1] = (
-            2 * torch.rand(self.num_envs, device=self.device) - 1
-        ) * self.command_ranges["lin_vel_y"]
-        candidate[:, 2] = (
-            2 * torch.rand(self.num_envs, device=self.device) - 1
-        ) * self.command_ranges["yaw_vel"]
+        super()._resample_commands(command_mask)
+        # Random sampling of command space is already done in the parent class
+
+        # candidate = torch.empty_like(self.commands)
+        # centers = torch.tensor(
+        #     self.command_ranges["lin_vel_x"], device=self.device, dtype=torch.float
+        # )
+        # indices = torch.randint(centers.numel(), (self.num_envs,), device=self.device)
+        # candidate[:, 0] = (
+        #     centers[indices] + torch.randn_like(candidate[:, 0]) * self.cfg.commands.var
+        # )
+        # candidate[:, 1] = (
+        #     2 * torch.rand(self.num_envs, device=self.device) - 1
+        # ) * self.command_ranges["lin_vel_y"]
+        # candidate[:, 2] = (
+        #     2 * torch.rand(self.num_envs, device=self.device) - 1
+        # ) * self.command_ranges["yaw_vel"]
+
+        candidate = self.commands
 
         if 0.0 in self.command_ranges["lin_vel_x"]:
             # Independently include forward-only, rotation-only, and zero commands.
