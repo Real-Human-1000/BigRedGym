@@ -71,7 +71,7 @@ class Go2OscCfg(Go2Cfg):
             coupling_step = 0.0  # 1.0
         else:
             coupling_stop = 4.0
-            coupling_step = 2.0
+            coupling_step = 1.0
         coupling_slope = 0.0
         coupling_max = 4.0  # 1.0
         offset = 1.0
@@ -136,13 +136,13 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "oscillator_obs",
             "dof_pos_target",
             "osc_omega",
-            "osc_omega_target",
+            "osc_omega_dir",
             "kp_obs",
             "kd_obs",
         ]
         normalize_obs = False
         smooth_exploration = False
-        actions = ["dof_pos_target", "osc_omega_target"]
+        actions = ["dof_pos_target", "osc_omega_dir"]
         add_noise = False
         disable_actions = False
 
@@ -167,7 +167,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "oscillator_obs",
             "oscillators_vel",
             "dof_pos_target",
-            "osc_omega_target",
+            "osc_omega_dir",
             "osc_omega",
             "kp_obs",
             "kd_obs"
