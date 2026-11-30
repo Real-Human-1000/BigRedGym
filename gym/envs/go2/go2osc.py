@@ -233,6 +233,7 @@ class Go2Osc(Go2):
         if not command_mask.any():
             return
         super()._resample_commands(command_mask)
+        return
         # Random sampling of command space is already done in the parent class
 
         # candidate = torch.empty_like(self.commands)
