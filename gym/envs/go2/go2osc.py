@@ -173,7 +173,7 @@ class Go2Osc(Go2):
         omega = self.osc_omega + torch.randn_like(self.osc_omega) * osc.omega_var
         coupling = coupling + torch.randn_like(coupling) * osc.coupling_var
 
-        omega = omega.clamp_min(osc.omega_min)  # 0.1
+        omega = omega.clamp_min(osc.omega_min)
         coupling = coupling.clamp_min(0.0)
 
         for target, value in (
