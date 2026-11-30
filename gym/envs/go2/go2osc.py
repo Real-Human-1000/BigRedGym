@@ -83,17 +83,17 @@ class Go2Osc(Go2):
             return
         super()._reset_idx(reset_mask)
         # The PD controller adds the nominal pose to these position offsets.
-        # self.dof_pos_target.masked_fill_(reset_mask.unsqueeze(1), 0.0)
-        # self.dof_pos_history.masked_fill_(reset_mask.unsqueeze(1), 0.0)
+        self.dof_pos_target.masked_fill_(reset_mask.unsqueeze(1), 0.0)
+        self.dof_pos_history.masked_fill_(reset_mask.unsqueeze(1), 0.0)
 
     def _reset_system(self, reset_mask):
         super()._reset_system(reset_mask)
 
         # Need to incorporate reset mask
-        # if self.cfg.control.randomize_gains:
-        #     self.reset_gains_and_obs(reset_mask)
-        #
-        # self._reset_oscillators(reset_mask)
+        if self.cfg.control.randomize_gains:
+            self.reset_gains_and_obs(reset_mask)
+
+        self._reset_oscillators(reset_mask)
 
     def reset_gains_and_obs(self, reset_mask):
         # Randomize each environment's low-level controller gains
@@ -181,14 +181,14 @@ class Go2Osc(Go2):
 
     def _pre_decimation_step(self):
         super()._pre_decimation_step()
-        # self._update_oscillator_parameters()
+        self._update_oscillator_parameters()
 
     def _post_physics_step(self):
         super()._post_physics_step()
-        # if not self.cfg.TRAINING:
-        #     self._nullify_oscillators()
-        # self._step_omega(self.dt / self.cfg.control.decimation)
-        # self._step_oscillators(self.dt / self.cfg.control.decimation)
+        if not self.cfg.TRAINING:
+            self._nullify_oscillators()
+        self._step_omega(self.dt / self.cfg.control.decimation)
+        self._step_oscillators(self.dt / self.cfg.control.decimation)
 
     def _nullify_oscillators(self):
         for e in range(self.osc_enabled.shape[0]):
@@ -233,7 +233,6 @@ class Go2Osc(Go2):
         if not command_mask.any():
             return
         super()._resample_commands(command_mask)
-        return
         # Random sampling of command space is already done in the parent class
 
         # candidate = torch.empty_like(self.commands)
