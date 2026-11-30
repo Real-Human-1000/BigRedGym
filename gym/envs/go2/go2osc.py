@@ -23,10 +23,6 @@ class Go2Osc(Go2):
         if self.feet_indices.numel() != 4:
             raise ValueError("Go2Osc requires exactly four feet in the robot layout")
 
-        # Cache this here so we don't have to recompute it every time
-        # This assumes that the robot's mass doesn't change very much between episodes
-        self.weight = self._backend.link_mass.sum(dim=1, keepdim=True) * self._gravity_magnitude
-
         gravity = getattr(getattr(self.cfg, "sim", None), "gravity", (0, 0, -9.81))
         self._gravity_magnitude = math.hypot(*gravity)
         if (
@@ -35,6 +31,10 @@ class Go2Osc(Go2):
             or self._gravity_magnitude <= 0
         ):
             raise ValueError("Go2Osc requires nonzero gravity to normalize GRFs")
+
+        # Cache this here so we don't have to recompute it every time
+        # This assumes that the robot's mass doesn't change very much between episodes
+        self.weight = self._backend.link_mass.sum(dim=1, keepdim=True) * self._gravity_magnitude
 
         # Resolve the paper's leg labels to Go2 asset bodies and joints.
         leg_prefixes = [self._ASSET_LEG_PREFIXES[leg] for leg in self.LEG_NAMES]
