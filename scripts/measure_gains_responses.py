@@ -12,6 +12,8 @@ import matplotlib.pyplot as plt
 from gym.utils.helpers import set_seed
 from gym.utils.task_registry import task_registry
 
+from gym.utils.gait_classifier import GaitClassifier, GaitResult
+
 
 def get_measure_args(argv=None):
     parser = argparse.ArgumentParser(description="Measure a Go2 policy's response to changing stiffness and damping")
