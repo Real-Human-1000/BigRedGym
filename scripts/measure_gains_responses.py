@@ -114,6 +114,14 @@ def setup(args):
 
     runner = task_registry.make_alg_runner(env, train_cfg)
     runner.switch_to_eval()
+
+    # Add some things to the env to track foot contact history
+    env.cfg.contact_on_force = 5
+    env.cfg.contact_off_force = 2
+    env.foot_contact_on_times = torch.zeros(env.num_envs, 4, device=env.device)
+    env.foot_contact_off_times = torch.zeros(env.num_envs, 4, device=env.device)
+    env.foot_contacting = torch.zeros(env.num_envs, 4, device=env.device)
+
     return env, runner
 
 
@@ -135,6 +143,14 @@ def reset_gains(env):
         env.d_gains[:, actuator_index] = env.cfg.control.damping[gain_name]
 
 
+def update_foot_contacts(env):
+    # Update the tracked foot contact times
+    # The gait cycle resets when
+    env.foot_contacting =
+    env.foot_contact_on_times =
+    env.foot_contact_off_times =
+
+
 def play(env, runner):
     n_steps = 10 * int(env.max_episode_length)
     # Capture the starting positions of the envs
@@ -147,6 +163,7 @@ def play(env, runner):
             runner.actor_cfg["disable_actions"],
         )
         env.step()
+        update_foot_contacts(env)
         sum_tracking_reward += env._reward_tracking_lin_vel()
         if env.exit:
             break

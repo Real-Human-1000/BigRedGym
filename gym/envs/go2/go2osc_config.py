@@ -64,7 +64,7 @@ class Go2OscCfg(Go2Cfg):
         # omega_stop = 1.0
         # omega_step = 1.5
         # omega_slope = 1.0
-        omega_min = 0.01  # 0.1
+        omega_min = 0.0  # 0.1
         omega_max = 10.0  # 4.0
         if False and TRAINING:
             coupling_stop = 0.0  # 4.0
@@ -218,13 +218,13 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         max_gradient_steps = 24  # same as original
         # new
         clip_param = 0.2  # same
-        learning_rate = 1.0e-3  # 100x original
+        learning_rate = 1.0e-4  # originally 1.0e-3 (100x original), now 10x original (to help with nan issue)
         max_grad_norm = 1.0  # same
         rollout_size = 2 ** 16  # this works out to be half of the original
         # Critic
         use_clipped_value_loss = True  # same
         # Actor
-        entropy_coef = 0.001  # 1/20 of original
+        entropy_coef = 0.002  # originally 1/20 of original, now 1/10
         schedule = "adaptive"  # could be adaptive, fixed
         desired_kl = 0.01  # same
         lr_range = [2e-5, 1e-2]  # much wider range
