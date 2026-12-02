@@ -140,7 +140,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "kp_obs",
             "kd_obs",
         ]
-        normalize_obs = False
+        normalize_obs = True
         smooth_exploration = False
         actions = ["dof_pos_target", "osc_omega_dir"]
         add_noise = False
