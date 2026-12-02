@@ -4,7 +4,7 @@ from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
 
 BASE_KP = 20#(50+20)/2
-BASE_KD = 0.5#(4.5+0.5)/2
+BASE_KD = 2.5#(4.5+0.5)/2
 
 TRAINING = True
 
@@ -67,8 +67,8 @@ class Go2OscCfg(Go2Cfg):
         omega_min = 0.0  # 0.1
         omega_max = 10.0  # 4.0
         if TRAINING:
-            coupling_stop = 0.0  # 4.0
-            coupling_step = 0.0  # 1.0
+            coupling_stop = 4.0  # 4.0
+            coupling_step = 1.0  # 1.0
         else:
             coupling_stop = 4.0
             coupling_step = 1.0
