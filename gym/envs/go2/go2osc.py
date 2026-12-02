@@ -124,8 +124,8 @@ class Go2Osc(Go2):
         # Reset contacts may be stale until the backend takes a physics step.
         self.grf.masked_fill_(reset_mask.unsqueeze(1), 0.0)
         # masked_update(self.oscillators_vel, self._compute_phase_velocity(), reset_mask)
-        # self._update_oscillator_parameters(reset_mask=reset_mask)
-        # self._update_oscillator_observations(reset_mask)
+        self._update_oscillator_parameters(reset_mask=reset_mask)
+        self._update_oscillator_observations(reset_mask)
         masked_update(self.osc_omega_dir, torch.zeros_like(self.osc_omega_dir), reset_mask)
 
     def _compute_grf(self, grf_norm=True):
@@ -239,25 +239,25 @@ class Go2Osc(Go2):
         """Sample reference-style command centers, noise, and standing cases."""
         if not command_mask.any():
             return
-        super()._resample_commands(command_mask)
+        # super()._resample_commands(command_mask)
         # Random sampling of command space is already done in the parent class
 
-        # candidate = torch.empty_like(self.commands)
-        # centers = torch.tensor(
-        #     self.command_ranges["lin_vel_x"], device=self.device, dtype=torch.float
-        # )
-        # indices = torch.randint(centers.numel(), (self.num_envs,), device=self.device)
-        # candidate[:, 0] = (
-        #     centers[indices] + torch.randn_like(candidate[:, 0]) * self.cfg.commands.var
-        # )
-        # candidate[:, 1] = (
-        #     2 * torch.rand(self.num_envs, device=self.device) - 1
-        # ) * self.command_ranges["lin_vel_y"]
-        # candidate[:, 2] = (
-        #     2 * torch.rand(self.num_envs, device=self.device) - 1
-        # ) * self.command_ranges["yaw_vel"]
+        candidate = torch.empty_like(self.commands)
+        centers = torch.tensor(
+            self.command_ranges["lin_vel_x"], device=self.device, dtype=torch.float
+        )
+        indices = torch.randint(centers.numel(), (self.num_envs,), device=self.device)
+        candidate[:, 0] = (
+            centers[indices] + torch.randn_like(candidate[:, 0]) * self.cfg.commands.var
+        )
+        candidate[:, 1] = (
+            2 * torch.rand(self.num_envs, device=self.device) - 1
+        ) * self.command_ranges["lin_vel_y"]
+        candidate[:, 2] = (
+            2 * torch.rand(self.num_envs, device=self.device) - 1
+        ) * self.command_ranges["yaw_vel"]
 
-        candidate = self.commands
+        # candidate = self.commands
 
         if 0.0 in self.command_ranges["lin_vel_x"]:
             # Independently include forward-only, rotation-only, and zero commands.
@@ -265,7 +265,7 @@ class Go2Osc(Go2):
             candidate[:, :2] *= torch.rand(self.num_envs, 1, device=self.device) < 0.8
             candidate *= torch.rand(self.num_envs, 1, device=self.device) < 0.9
         masked_update(self.commands, candidate, command_mask)
-        # self._update_oscillator_parameters(command_mask)
+        self._update_oscillator_parameters(command_mask)
         # masked_update(
         #     self.oscillators_vel, self._compute_phase_velocity(), command_mask
         # )
