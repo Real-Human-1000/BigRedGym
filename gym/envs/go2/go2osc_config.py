@@ -64,7 +64,7 @@ class Go2OscCfg(Go2Cfg):
         # omega_stop = 1.0
         # omega_step = 1.5
         # omega_slope = 1.0
-        omega_min = 0.1  # 0.1
+        omega_min = 0.0  # 0.1
         omega_max = 10.0  # 4.0
         if TRAINING:
             coupling_stop = 0.0  # 4.0
@@ -77,7 +77,7 @@ class Go2OscCfg(Go2Cfg):
         offset = 1.0
 
         # Reference standard deviations; set all three to zero for diagnostics.
-        omega_var = 0.0  # 0.25
+        omega_var = 0.1  # 0.25
         coupling_var = 0.25
         process_noise_std = 0.25
 

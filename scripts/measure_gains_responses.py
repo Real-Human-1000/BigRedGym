@@ -143,12 +143,12 @@ def reset_gains(env):
         env.d_gains[:, actuator_index] = env.cfg.control.damping[gain_name]
 
 
-def update_foot_contacts(env):
-    # Update the tracked foot contact times
-    # The gait cycle resets when
-    env.foot_contacting =
-    env.foot_contact_on_times =
-    env.foot_contact_off_times =
+# def update_foot_contacts(env):
+#     # Update the tracked foot contact times
+#     # The gait cycle resets when
+#     env.foot_contacting =
+#     env.foot_contact_on_times =
+#     env.foot_contact_off_times =
 
 
 def play(env, runner):
